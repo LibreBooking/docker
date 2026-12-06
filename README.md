@@ -2,13 +2,13 @@
 
 > [!WARNING]
 > **Security: upgrade immediately to librebooking images published on
-> 2026.10.21 or later.**
->
-> Further to php security issues CVE-2026-109618 and CVE-2026-109619,
-> Librebooking images were rebuilt with the fixed base image `php:8.5.12-apache` 
->
-> All librebooking images published before 2026.10.21 were removed from the
-> [docker hub](https://hub.docker.com)
+> 2026.12.03 or later.**
+
+
+> [!IMPORTANT]
+> Please switch to the `nightly` image tag if you are tracking the 
+> on-going development branch of librebooking. The `develop` image tag
+> will be dropped in a near future.
 
 [![Docker pulls](https://img.shields.io/docker/pulls/librebooking/librebooking)](https://github.com/LibreBooking/docker)
 
