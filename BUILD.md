@@ -73,3 +73,4 @@ A release image is built when a librebooking release is published.
    - You can override additional build arguments if needed:
      + VERSION_PHP: php version
      + VERSION_COMPOSER: composer version
+     + VERSION_GIT: version of the git image used to get librebooking
