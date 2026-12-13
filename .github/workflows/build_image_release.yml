@@ -2,6 +2,9 @@ name: Build release image
 
 on:
   workflow_dispatch:
+  # Sent by librebooking/librebooking when a release is published
+  repository_dispatch:
+    types: [app-release]
 
 jobs:
   get-data:
@@ -13,11 +16,30 @@ jobs:
     steps:
       -
         id: get_release_app
-        name: Get Librebooking latest release number
-        run:
-          echo "release=$(gh release view -R librebooking/librebooking --json tagName -q .tagName)" >> "$GITHUB_OUTPUT"
+        name: Get Librebooking release number
+        env:
+          dispatchedTag: ${{ github.event.client_payload.tag }}
+        run: |
+          # Only a manual run builds the latest release. A dispatch event
+          # must name its tag.
+          if [ "${GITHUB_EVENT_NAME}" = "repository_dispatch" ]; then
+            release="${dispatchedTag}"
+          else
+            release=$(gh release view -R librebooking/librebooking --json tagName -q .tagName)
+          fi
+          if [[ ! "${release}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release: ${release}" >&2
+            exit 1
+          fi
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
   build-release:
     needs: get-data
+    concurrency:
+      group: release-image-${{ needs.get-data.outputs.releaseApp }}
+      cancel-in-progress: false
+    # "$/" is the syntax GitHub recommends for calling a reusable workflow
+    # in the same repository:
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iduses
     uses: $/.github/workflows/build_and_publish.yml
     with:
       appGitRefs: ${{ needs.get-data.outputs.releaseApp }}

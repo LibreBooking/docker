@@ -6,10 +6,24 @@ on:
       appGitRefs:
         required: false
         type: string
+      appSha:
+        description: >-
+          Librebooking commit to build. The image tags are still derived
+          from appGitRefs.
+        required: false
+        type: string
+        default: ''
       appAddSha:
         required: false
         type: boolean
         default: false
+      devTag:
+        description: >-
+          Image tag of a development build, which is a build without
+          appGitRefs: nightly or develop.
+        required: false
+        type: string
+        default: nightly
       imgBuild:
         required: false
         type: string
@@ -97,15 +111,13 @@ jobs:
       platforms: linux/amd64,linux/arm64
       meta-images: ${{ inputs.regLogin }}/librebooking
       meta-tags: |
-        type=raw,enable=${{ needs.prepare.outputs.appTag == '' }},value=nightly
-        type=raw,enable=${{ needs.prepare.outputs.appTag == '' }},value=nightly,suffix=-${{ needs.prepare.outputs.imgTag }}
-        type=raw,enable=${{ needs.prepare.outputs.appTag == '' }},value=develop
-        type=raw,enable=${{ needs.prepare.outputs.appTag == '' }},value=develop,suffix=-${{ needs.prepare.outputs.imgTag }}
+        type=raw,enable=${{ needs.prepare.outputs.appTag == '' }},value=${{ inputs.devTag }}
+        type=raw,enable=${{ needs.prepare.outputs.appTag == '' }},value=${{ inputs.devTag }},suffix=-${{ needs.prepare.outputs.imgTag }}
         type=raw,enable=${{ needs.prepare.outputs.appTag != '' }},value=${{ needs.prepare.outputs.appTag }}
         type=raw,enable=${{ needs.prepare.outputs.appTag != '' }},value=${{ needs.prepare.outputs.appTag }},suffix=-${{ needs.prepare.outputs.imgTag }}
         type=raw,enable=${{ needs.prepare.outputs.latest }},value=latest
       build-args: |
-        APP_GH_REF=${{ inputs.appGitRefs }}
+        APP_GH_REF=${{ inputs.appSha || inputs.appGitRefs }}
         APP_GH_ADD_SHA=${{ inputs.appAddSha }}
     secrets:
       registry-auths: |

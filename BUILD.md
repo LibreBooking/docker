@@ -15,11 +15,20 @@ This is the easiest and fastest way.
   docker image pull librebooking/librebooking
   ```
 
-- On-going development:
+- On-going development, built once a day:
 
   ```sh
   docker image pull librebooking/librebooking:nightly
   ```
+
+- On-going development, rebuilt on every commit to the librebooking `main`
+  branch:
+
+  ```sh
+  docker image pull librebooking/librebooking:develop
+  ```
+
+A release image is built when a librebooking release is published.
 
 ## Build the docker image
 
