@@ -48,6 +48,11 @@ jobs:
       appTag: ${{ steps.set_app_tag.outputs.appTag }}
       imgTag: ${{ steps.set_img_tag.outputs.imgTag }}
       latest: ${{ steps.set_latest.outputs.latest }}
+      # Information on the image that this build replaces, so that the cleanup
+      # job knows what to delete. Empty when there is nothing to delete.
+      oldTag: ${{ steps.get_old_image.outputs.tag }}
+      oldDigest: ${{ steps.get_old_image.outputs.digest }}
+      oldChildren: ${{ steps.get_old_image.outputs.children }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -99,6 +104,34 @@ jobs:
           else
             echo "latest=false" >> "$GITHUB_OUTPUT"
           fi
+      -
+        id: get_old_image
+        name: Record information on the image that this build replaces
+        # Only for a development build (nightly or develop), which moves
+        # its tag on every run and leaves the previous image untagged.
+        # A release is built once per version, so it replaces nothing,
+        # and this way the cleanup can never delete a released image.
+        if: steps.set_app_tag.outputs.appTag == ''
+        env:
+          image: ${{ inputs.regName }}/${{ inputs.regLogin }}/librebooking
+          tag: ${{ inputs.devTag }}
+          regName: ${{ inputs.regName }}
+          regLogin: ${{ inputs.regLogin }}
+          regToken: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          # The registry cannot list untagged images, so the image that
+          # the tag points to is recorded now, before the build moves the
+          # tag. The cleanup job deletes it after the build.
+          echo "${regToken}" | skopeo login --username "${regLogin}" --password-stdin "${regName}"
+          if skopeo inspect --raw "docker://${image}:${tag}" > old.json; then
+            echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+            echo "digest=sha256:$(sha256sum old.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+            # A multi-platform image is an index. Its platform images and
+            # attestations are separate untagged manifests.
+            echo "children=$(jq -r '[.manifests[]?.digest] | join(" ")' old.json)" >> "$GITHUB_OUTPUT"
+          else
+            echo "No image is published as ${tag}: nothing to clean up"
+          fi
   build:
     needs: prepare
     uses: docker/github-builder/.github/workflows/build.yml@v1
@@ -124,3 +157,48 @@ jobs:
         - registry: ${{ inputs.regName }}
           username: ${{ inputs.regLogin }}
           password: ${{ secrets.REGISTRY_TOKEN }}
+  cleanup:
+    name: Delete the replaced image
+    needs: [prepare, build]
+    if: needs.prepare.outputs.oldDigest != ''
+    runs-on: ubuntu-latest
+    # The new image is already published: a failed cleanup must not fail
+    # the build. It only leaves an untagged image in the registry.
+    continue-on-error: true
+    env:
+      image: ${{ inputs.regName }}/${{ inputs.regLogin }}/librebooking
+      tag: ${{ needs.prepare.outputs.oldTag }}
+      oldDigest: ${{ needs.prepare.outputs.oldDigest }}
+      oldChildren: ${{ needs.prepare.outputs.oldChildren }}
+      regName: ${{ inputs.regName }}
+      regLogin: ${{ inputs.regLogin }}
+      regToken: ${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      -
+        name: Delete the image that the build replaced
+        run: |
+          # REGISTRY_TOKEN needs the delete permission. Images are deleted
+          # by digest only, and the registry refuses to delete an image
+          # that a tag or another image still references.
+          echo "${regToken}" | skopeo login --username "${regLogin}" --password-stdin "${regName}"
+          skopeo inspect --raw "docker://${image}:${tag}" > new.json
+          newDigest="sha256:$(sha256sum new.json | cut -d ' ' -f 1)"
+          if [ "${newDigest}" = "${oldDigest}" ]; then
+            echo "${tag} still points to ${oldDigest}: nothing to clean up"
+            exit 0
+          fi
+          if ! skopeo delete "docker://${image}@${oldDigest}"; then
+            echo "::warning::Could not delete ${oldDigest}. Another tag may still use it, or REGISTRY_TOKEN lacks the delete permission."
+            exit 0
+          fi
+          echo "Deleted ${oldDigest}"
+          for child in ${oldChildren}; do
+            # Keep a manifest that the new image also uses
+            if jq -e --arg digest "${child}" 'any(.manifests[]?; .digest == $digest)' new.json > /dev/null; then
+              echo "Kept ${child}: the new image uses it"
+            elif skopeo delete "docker://${image}@${child}"; then
+              echo "Deleted ${child}"
+            else
+              echo "Not deleted: ${child} is already gone or still referenced"
+            fi
+          done
