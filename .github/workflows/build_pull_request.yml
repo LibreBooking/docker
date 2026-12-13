@@ -87,26 +87,20 @@ jobs:
         run: |
           set -euo pipefail
           lb_image_tag="librebooking-pr:${GITHUB_SHA}"
-          mysql_service_id="${{ job.services.mysql.id }}"
 
           docker create --name librebooking-smoke-src "${lb_image_tag}" >/dev/null
           docker cp librebooking-smoke-src:/var/www/html/database_schema /tmp/librebooking-database_schema
           docker rm librebooking-smoke-src
 
-          cat \
-            /tmp/librebooking-database_schema/create-db.sql \
-            /tmp/librebooking-database_schema/create-schema.sql \
-            | docker exec --interactive "${mysql_service_id}" mysql --user root --password=root
-
-          docker run --rm \
-            --add-host host.docker.internal:host-gateway \
-            "${lb_image_tag}" \
-            php /var/www/html/phing-tasks/UpgradeDbTask.php \
-              librebooking \
-              librebooking \
-              host.docker.internal \
-              librebooking \
-              /var/www/html/database_schema
+          # Librebooking's own script creates the database, loads the
+          # baseline and applies the upgrades. It runs on the runner and
+          # reaches the MySQL service through its published port.
+          DB_HOST=127.0.0.1 \
+            DB_PORT=3306 \
+            DB_USER=root \
+            DB_PASSWORD=root \
+            DB_NAME=librebooking \
+            bash /tmp/librebooking-database_schema/setup-database.sh --yes
 
           docker run --detach \
             --name librebooking-smoke \
