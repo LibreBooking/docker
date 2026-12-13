@@ -47,18 +47,23 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_GH_ADD_SHA: "true"
+      # Database settings shared by the MySQL service and the smoke test
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: librebooking
+      MYSQL_USER: librebooking
+      MYSQL_PASSWORD: librebooking
     services:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: librebooking
-          MYSQL_USER: librebooking
-          MYSQL_PASSWORD: librebooking
+          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE: ${{ env.MYSQL_DATABASE }}
+          MYSQL_USER: ${{ env.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ env.MYSQL_PASSWORD }}
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -76,8 +81,6 @@ jobs:
           context: .
           platforms: linux/amd64
           build-args: |
-            VERSION_PHP=8.4
-            VERSION_COMPOSER=lts
             APP_GH_ADD_SHA=${{ env.APP_GH_ADD_SHA }}
           tags: librebooking-pr:${{ github.sha }}
           load: true
@@ -98,8 +101,8 @@ jobs:
           DB_HOST=127.0.0.1 \
             DB_PORT=3306 \
             DB_USER=root \
-            DB_PASSWORD=root \
-            DB_NAME=librebooking \
+            DB_PASSWORD="${MYSQL_ROOT_PASSWORD}" \
+            DB_NAME="${MYSQL_DATABASE}" \
             bash /tmp/librebooking-database_schema/setup-database.sh --yes
 
           docker run --detach \
@@ -107,9 +110,9 @@ jobs:
             --add-host host.docker.internal:host-gateway \
             --publish 18080:8080 \
             --env LB_DATABASE_HOSTSPEC=host.docker.internal \
-            --env LB_DATABASE_NAME=librebooking \
-            --env LB_DATABASE_USER=librebooking \
-            --env LB_DATABASE_PASSWORD=librebooking \
+            --env LB_DATABASE_NAME="${MYSQL_DATABASE}" \
+            --env LB_DATABASE_USER="${MYSQL_USER}" \
+            --env LB_DATABASE_PASSWORD="${MYSQL_PASSWORD}" \
             "${lb_image_tag}"
 
           for attempt in $(seq 1 30); do
