@@ -6,9 +6,9 @@
 
 
 > [!IMPORTANT]
-> Please switch to the `nightly` image tag if you are tracking the 
-> on-going development branch of librebooking. The `develop` image tag
-> will be dropped in a near future.
+> Two image tags track the on-going development branch of librebooking.
+> The `nightly` image tag is built once a day. The `develop` image tag is
+> rebuilt on every commit.
 
 [![Docker pulls](https://img.shields.io/docker/pulls/librebooking/librebooking)](https://github.com/LibreBooking/docker)
 

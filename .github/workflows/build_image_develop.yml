@@ -1,15 +1,42 @@
-name: Build nightly image
+name: Build develop image
 
 on:
-  schedule:
-    - cron: '0 1 * * *'
-  workflow_dispatch:
+  # Sent by librebooking/librebooking on every push to its main branch
+  repository_dispatch:
+    types: [app-commit]
+
+# A newer run replaces one in progress
+concurrency:
+  group: develop-image
+  cancel-in-progress: true
 
 jobs:
-  build-nightly:
+  get-data:
+    runs-on: ubuntu-latest
+    outputs:
+      appSha: ${{ steps.get_app_sha.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      -
+        id: get_app_sha
+        name: Get Librebooking newest commit
+        run: |
+          # The event only says that there is a new commit. The commit to
+          # build is looked up here, not read from the event, because
+          # events can arrive out of order and the newest commit must win.
+          sha=$(gh api repos/librebooking/librebooking/commits/HEAD -q .sha)
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+  build-develop:
+    needs: get-data
+    # "$/" is the syntax GitHub recommends for calling a reusable workflow
+    # in the same repository:
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iduses
     uses: $/.github/workflows/build_and_publish.yml
     with:
+      appSha: ${{ needs.get-data.outputs.appSha }}
       appAddSha: true
+      devTag: develop
       regName: ${{ vars.REGISTRY_URL }}
       regLogin: ${{ vars.REGISTRY_LOGIN }}
     secrets:

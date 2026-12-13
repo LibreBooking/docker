@@ -1,0 +1,19 @@
+name: Build nightly image
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  build-nightly:
+    # "$/" is the syntax GitHub recommends for calling a reusable workflow
+    # in the same repository:
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iduses
+    uses: $/.github/workflows/build_and_publish.yml
+    with:
+      appAddSha: true
+      regName: ${{ vars.REGISTRY_URL }}
+      regLogin: ${{ vars.REGISTRY_LOGIN }}
+    secrets:
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
