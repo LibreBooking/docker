@@ -20,7 +20,10 @@ on:
 
 jobs:
   call-builder:
-    uses: ./.github/workflows/build_and_publish.yml
+    # "$/" is the syntax GitHub recommends for calling a reusable workflow
+    # in the same repository:
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iduses
+    uses: $/.github/workflows/build_and_publish.yml
     with:
       appGitRefs: ${{ inputs.appGitRefs }}
       appAddSha: ${{ inputs.appGitRefs == '' }}
