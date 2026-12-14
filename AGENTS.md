@@ -34,10 +34,6 @@ match the files you changed.
 
 - The smoke test in `build_pull_request.yml` shows how to start the
   built image against a database and check that it answers on `/Web/`.
-- The `tests/` directory holds pytest checks of the database container
-  of the example deployments. They are not run in CI. They need the
-  stack of `.examples/docker/docker-compose-local.yml` (or the Podman
-  one) to be running first.
 
 ## Repository structure
 
@@ -52,7 +48,6 @@ lb-jobs-cron             Cron table of the LibreBooking background jobs
 .examples/               Example deployments: docker, podman, kubernetes
 quadlets/                Podman Quadlet units for a production setup
 scripts/                 start, stop and restart helpers for the Quadlets
-tests/                   pytest checks of a running example deployment
 README.md                Entry point of the user documentation
 BUILD.md                 How to get or build the image
 RUN.md                   Environment variables, mounts, background jobs
@@ -362,9 +357,6 @@ docker build --build-arg APP_GH_REF=v7.2.0 --tag librebooking/librebooking:7.2.0
 
 # Start the example deployment (from the repository root)
 docker compose --file .examples/docker/docker-compose-local.yml up -d
-
-# Check the database of the running example deployment
-poetry run pytest tests/test_docker_db.py
 
 # Stop the example deployment
 docker compose --file .examples/docker/docker-compose-local.yml down --remove-orphans
