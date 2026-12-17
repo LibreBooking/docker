@@ -114,6 +114,7 @@ Things to know before changing the image:
 | `build_image_develop.yml` | Build of the `develop` tag, on the `app-commit` event |
 | `build_image_release.yml` | Build of a release, on the `app-release` event or by hand |
 | `build_on_request.yml`    | Manual build of any version                     |
+| `prune_images.yml`        | Deletes the images on Docker Hub that no tag uses. Started by hand, and only reports unless `delete` is set. |
 
 Things to know before changing a workflow:
 
@@ -134,6 +135,9 @@ Things to know before changing a workflow:
   deletes the image that the build replaced, by digest. Released images
   are never deleted. The `REGISTRY_TOKEN` secret needs the delete
   permission for this.
+- `prune_images.yml` installs `ci/` and runs `prune-hub-images`. What it
+  deletes cannot be restored. `minAgeHours` protects the images of a
+  build that is still running, so it must be longer than a build takes.
 - In new or changed code, pass inputs, event data and secrets to a
   `run` script through `env`. Do not write a `${{ ... }}` expression
   for such a value inside the script. A few existing scripts still

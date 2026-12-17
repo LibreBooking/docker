@@ -1,0 +1,59 @@
+name: Prune unused images
+
+# Started by hand only, until it has proved itself
+on:
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Delete the unused images. Without this, only report them.
+        required: false
+        type: boolean
+        default: false
+      minAgeHours:
+        description: >-
+          Delete only what was pushed at least this many hours ago. This must
+          be longer than a build takes.
+        required: false
+        type: string
+        default: '24'
+
+permissions:
+  contents: read
+
+# Two runs at the same time would delete the same images
+concurrency:
+  group: prune-images
+
+jobs:
+  prune:
+    name: Prune unused images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      -
+        name: Checkout github repository
+        uses: actions/checkout@v7
+      -
+        # Its own step, so that the registry token is not in the environment
+        # while packages are downloaded and built
+        name: Install prune-hub-images
+        run: pipx install ./ci
+      -
+        name: Run prune-hub-images
+        env:
+          # Needs the delete permission
+          HUB_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          regLogin: ${{ vars.REGISTRY_LOGIN }}
+          delete: ${{ inputs.delete }}
+          minAgeHours: ${{ inputs.minAgeHours }}
+        run: |
+          set -euo pipefail
+          options=(
+            --username "${regLogin}"
+            --token-env-var HUB_TOKEN
+            --min-age-hours "${minAgeHours}"
+          )
+          if [ "${delete}" = "true" ]; then
+            options+=(--delete)
+          fi
+          prune-hub-images "${options[@]}" "${regLogin}/librebooking"
