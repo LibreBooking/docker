@@ -1,0 +1,20 @@
+[project]
+name = "prune-hub-images"
+version = "0.1.0"
+description = "Delete the manifests of a Docker Hub repository that no tag uses"
+requires-python = ">=3.12"
+dependencies = ["requests"]
+
+[project.scripts]
+prune-hub-images = "prune_hub_images:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["prune_hub_images.py"]
+
+[tool.pytest.ini_options]
+# Test the file itself, not the installed copy
+pythonpath = ["."]
