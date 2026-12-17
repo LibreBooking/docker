@@ -28,6 +28,7 @@ match the files you changed.
 | `Dockerfile` | `hadolint Dockerfile`, then `docker build --tag librebooking-pr:local .` |
 | Shell scripts in `bin/` | `shellcheck --severity style bin/*.sh` and `shfmt -d -i 2 -ci bin/*.sh`, then build the image |
 | `bin/entrypoint.sh` | The checks for shell scripts, then start the built image against a database |
+| Python code in `ci/` | `tox -c ci`. To format the code, run `tox -c ci -e fix`. |
 | A workflow file | Read the "Things to know" list under [GitHub Actions workflows](#github-actions-workflows). The publishing workflows cannot be run as a test. |
 | `.examples/` or `quadlets/` | Start the example and check that the application answers |
 | Any file | `git diff --check` for whitespace errors |
@@ -43,6 +44,11 @@ bin/
   build_sys.sh             Build time: system packages, Apache and PHP setup
   build_app.sh             Build time: application setup (composer install)
   entrypoint.sh            Run time: writes config.php from LB_* variables
+ci/
+  prune_hub_images.py      Deletes the unused images from Docker Hub
+  tests/                   Its tests
+  pyproject.toml           Its package: dependencies and command
+  tox.ini                  Its test, lint and run environments
 lb-jobs-cron             Cron table of the LibreBooking background jobs
 .github/workflows/       CI and image publication (see below)
 .examples/               Example deployments: docker, podman, kubernetes
@@ -156,6 +162,14 @@ Things to know before changing a workflow:
   not add `set -u` to it without handling them first.
 - Quote variable expansions.
 - The scripts must pass `shellcheck --severity style` and `shfmt -i 2 -ci`.
+
+### Python
+
+- The code in `ci/` must pass `tox -c ci`: `pytest`, `black`, `isort`,
+  `flake8`, `pylint` and `mypy` in strict mode.
+- Turn off a `pylint` rule only where it applies, and only with a reason.
+- Add a test only for behavior whose failure would do harm, such as
+  deleting an image that is in use.
 
 ### Dockerfile
 
@@ -347,7 +361,12 @@ image.
 hadolint Dockerfile
 shellcheck --severity style bin/*.sh
 shfmt -d -i 2 -ci bin/*.sh
+tox -c ci
 git diff --check
+
+# Report the unused images on Docker Hub. Add --delete to delete them.
+tox -c ci -e run -- librebooking/librebooking \
+  --username <account> --token-env-var HUB_TOKEN
 
 # Build the image from the LibreBooking default branch
 docker build --build-arg APP_GH_ADD_SHA=true --tag librebooking/librebooking:local .
