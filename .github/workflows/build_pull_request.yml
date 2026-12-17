@@ -43,6 +43,25 @@ jobs:
           mapfile -t scripts < <(git ls-files '*.sh')
           shfmt -d -i 2 -ci "${scripts[@]}"
 
+  check_python:
+    name: Test and lint Python code
+    runs-on: ubuntu-latest
+    steps:
+      -
+        name: Checkout github repository
+        uses: actions/checkout@v7
+      -
+        name: Run the tests and the linters with tox
+        run: pipx run tox -c ci
+      -
+        # The same command as in prune_images.yml, which cannot be run from a
+        # pull request
+        name: Install prune-hub-images
+        run: pipx install ./ci
+      -
+        name: Check that prune-hub-images starts
+        run: prune-hub-images --help
+
   check_build:
     runs-on: ubuntu-latest
     env:

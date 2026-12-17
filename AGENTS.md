@@ -108,7 +108,7 @@ Things to know before changing the image:
 
 | File                      | Purpose                                         |
 | ------------------------- | ----------------------------------------------- |
-| `build_pull_request.yml`  | PR checks: hadolint, shellcheck, shfmt, image build and smoke test |
+| `build_pull_request.yml`  | PR checks: hadolint, shellcheck, shfmt, tox for `ci/`, image build and smoke test |
 | `build_and_publish.yml`   | Reusable builder. Every publishing workflow calls it. |
 | `build_image_nightly.yml` | Daily build of the `nightly` tag                |
 | `build_image_develop.yml` | Build of the `develop` tag, on the `app-commit` event |
